@@ -115,7 +115,7 @@
     "changeset": "changeset",
     "changeset:status": "changeset status",
     "changeset:version": "changeset version && bun install --lockfile-only",
-    "changeset:tag": "changeset tag",
+    "changeset:tag": "changeset git-tag",
     "//release": "Publish non-private, newly-versioned packages to npm + tag. The terminal pkg's CI publish uses `npm publish --provenance` in release-npm.yml for OIDC provenance; this is the local/manual lever and changesets fallback.",
     "release": "changeset publish",
     "//snapshot": "Canary (snapshot) release: ephemeral 0.0.0-canary-<commit> on the `canary` dist-tag. CI publishes via npm --provenance; these are the local no-provenance equivalents. Run on a throwaway branch — never commit the bump.",

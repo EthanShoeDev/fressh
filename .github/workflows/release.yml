@@ -61,7 +61,7 @@ jobs:
       # Canonical changesets two-mode action:
       #  - changesets present  -> `version` opens/updates the "Version Packages" PR
       #    (bumps package.json, rewrites CHANGELOG.md).
-      #  - no changesets (that PR just merged) -> `publish` runs `changeset tag`,
+      #  - no changesets (that PR just merged) -> `publish` runs `changeset git-tag`,
       #    which creates+pushes the git tag @fressh/mobile@<version> and a GitHub
       #    Release, and sets outputs.published=true. We use `tag` not `publish`
       #    because apps/mobile is private and never goes to npm
@@ -71,14 +71,15 @@ jobs:
       # push because GITHUB_TOKEN-pushed tags don't start new workflow runs.)
       - name: Version (PR) or Tag (release)
         id: changesets
-        uses: changesets/action@v1
+        # v2 is required by @changesets/cli v3: v1 scrapes stdout for "New tag:", which
+        # v3 no longer prints, so it silently reports published=false.
+        uses: changesets/action@v2.1.2
         with:
-          version: bun run changeset:version
-          publish: bun run changeset:tag
-          commit: 'chore: version packages'
-          title: 'Version Packages'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: bun run changeset:version
+          publish-script: bun run changeset:tag
+          commit-message: 'chore: version packages'
+          pr-title: 'Version Packages'
+          push-with-git-cli: true
 
       # A release can tag several packages at once (privatePackages.tag + the
       # updateInternalDependencies cascade), so pick out the @fressh/mobile tag
@@ -87,7 +88,7 @@ jobs:
         id: mobile
         if: steps.changesets.outputs.published == 'true'
         env:
-          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
         run: |
           tag=$(jq -r '.[] | select(.name=="@fressh/mobile") | "@fressh/mobile@" + .version' <<<"$PUBLISHED" | head -n1)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -98,7 +99,7 @@ jobs:
         id: terminal
         if: steps.changesets.outputs.published == 'true'
         env:
-          PUBLISHED: ${{ steps.changesets.outputs.publishedPackages }}
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
         run: |
           released=$(jq -r 'any(.[]; .name=="@fressh/react-native-terminal")' <<<"$PUBLISHED")
           echo "released=$released" >> "$GITHUB_OUTPUT"
