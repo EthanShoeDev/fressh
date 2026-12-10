@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [[`5107e53`](https://github.com/EthanShoeDev/fressh/commit/5107e53ba67c413ec15130a9d10d1961dd61e1e2), [`c5d8485`](https://github.com/EthanShoeDev/fressh/commit/c5d8485f61b9ba1d5e907841ff5e0747d0fae8f9), [`5b720aa`](https://github.com/EthanShoeDev/fressh/commit/5b720aa8f2fd3de849c209a7a0321b791dbe3455)]:
+  - @fressh/react-native-terminal@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
