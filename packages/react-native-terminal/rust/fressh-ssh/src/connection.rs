@@ -332,7 +332,15 @@ pub async fn connect(opts: ConnectOptions) -> Result<Connection, SshError> {
 			private_key_content,
 		} => {
 			let (_canonical, parsed) = normalize_openssh_ed25519_seed_key(private_key_content)?;
-			let pk_with_hash = PrivateKeyWithHashAlg::new(Arc::new(parsed), None);
+			// OpenSSH 8.8+ rejects SHA-1 `ssh-rsa` signatures, so use the best hash the
+			// server advertises. One that advertises nothing predates rsa-sha2, hence
+			// the SHA-1 fallback (RFC 8332 §3.3). RSA only: the lookup can wait 1s.
+			let rsa_hash = if parsed.algorithm().is_rsa() {
+				handle.best_supported_rsa_hash().await?.flatten()
+			} else {
+				None
+			};
+			let pk_with_hash = PrivateKeyWithHashAlg::new(Arc::new(parsed), rsa_hash);
 			handle
 				.authenticate_publickey(details.username.clone(), pk_with_hash)
 				.await?
