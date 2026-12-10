@@ -11,6 +11,7 @@ import { useCSSVariable } from 'uniwind';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/themed/button';
 import { ThemedText } from '@/components/themed/themed-text';
+import { sshCall } from '@/lib/call-errors';
 import { usePresets } from '@/lib/presets';
 import { runCommandOneOffAtom, type OneOffConnection } from '@/lib/query-fns';
 import { appRuntime } from '@/lib/runtime';
@@ -71,7 +72,7 @@ export function RunCommandSheet({
       const c = connRef.current;
       if (c?.fresh === true) {
         appRuntime.runFork(
-          Effect.ignore(Effect.tryPromise(() => disconnect(c.connectionId))),
+          Effect.ignore(sshCall(() => disconnect(c.connectionId))),
         );
       }
     },

@@ -122,8 +122,6 @@ const screenOrder = (screen: string) => {
   const i = SCREEN_META.findIndex(([s]) => s === screen);
   return i === -1 ? SCREEN_META.length : i;
 };
-const screenAlt = (screen: string) =>
-  SCREEN_META.find(([s]) => s === screen)?.[1] ?? screen;
 
 // Vite eagerly globs every capture (as URLs, not modules) so new
 // `<screen>-<theme>-<platform>.png` files from the screenshot pipeline slot into
@@ -179,7 +177,10 @@ function buildScreenshotManifest() {
     for (const [platform, shots] of Object.entries(byPlatform)) {
       out[platform as Platform] = shots
         .sort((a, b) => screenOrder(a.screen) - screenOrder(b.screen))
-        .map(({ screen, src }) => ({ src, alt: screenAlt(screen) }));
+        .map(({ screen, src }) => ({
+          src,
+          alt: SCREEN_META.find(([s]) => s === screen)?.[1] ?? screen,
+        }));
     }
     manifest[theme as ThemeId] = out;
   }

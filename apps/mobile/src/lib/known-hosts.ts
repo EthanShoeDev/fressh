@@ -48,32 +48,26 @@ export type HostKeyVerdict =
   | { kind: 'unknown' }
   | { kind: 'changed'; prior: KnownHostEntry };
 
-const decodeJson = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Unknown),
-);
-const decodeEntry = Schema.decodeUnknownOption(knownHostEntrySchema);
+const jsonSchema = Schema.fromJsonString(Schema.Unknown);
 
-/** The persisted shape: the whole pin list as one JSON string. */
-const knownHostsJsonSchema = knownHostEntrySchema.pipe(
+/** The persisted shape of the `knownHosts` pref: the whole pin list as one JSON
+ *  string. */
+export const knownHostsJsonSchema = knownHostEntrySchema.pipe(
   Schema.Array,
   Schema.fromJsonString,
 );
-
-/** Serialize the pin list for the `knownHosts` pref. */
-// oxlint-disable-next-line effecttsgo/schema-sync -- pure module consumed at a sync MMKV-setter boundary; encoding an already-typed pin list can't fail
-export const encodeKnownHosts = Schema.encodeSync(knownHostsJsonSchema);
 
 /** Tolerant parse: drop anything that isn't a well-formed entry, `[]` on
  *  garbage. Fails safe — a corrupt store re-prompts, it never silently trusts.
  *  (Decoded per entry, NOT via {@link knownHostsJsonSchema} — one malformed
  *  entry must not invalidate every other pin.) */
 export function parseKnownHosts(json: string): KnownHostEntry[] {
-  const raw = decodeJson(json);
+  const raw = Schema.decodeOption(jsonSchema)(json);
   if (Option.isNone(raw) || !Arr.isArray(raw.value)) {
     return [];
   }
   return Arr.flatMap(raw.value, (item) => {
-    const entry = decodeEntry(item);
+    const entry = Schema.decodeUnknownOption(knownHostEntrySchema)(item);
     return Option.isSome(entry) ? [entry.value] : [];
   });
 }

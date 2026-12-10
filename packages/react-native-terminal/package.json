@@ -77,15 +77,15 @@
     "cargo:update": "cd rust && just update-deps"
   },
   "dependencies": {
-    "@ubjs/core": "0.31.0-6",
-    "uniffi-bindgen-react-native": "0.31.0-6"
+    "@ubjs/core": "0.31.0-8",
+    "uniffi-bindgen-react-native": "0.31.0-8"
   },
   "devDependencies": {
     "@types/react": "catalog:",
     "nitrogen": "catalog:",
     "react": "catalog:",
     "react-native": "catalog:",
-    "react-native-nitro-modules": "0.35.9",
+    "react-native-nitro-modules": "0.37.2",
     "shoemaker-typescript-config": "catalog:",
     "typescript": "catalog:"
   },

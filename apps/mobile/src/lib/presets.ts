@@ -29,29 +29,29 @@ const presetSchema = Schema.Struct({
 
 export type Preset = typeof presetSchema.Type;
 
-const decodeJson = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Unknown),
-);
-const decodePreset = Schema.decodeUnknownOption(presetSchema);
-// oxlint-disable-next-line effecttsgo/schema-sync -- sync MMKV-setter boundary called from React handlers; encoding an already-typed list can't fail
-const encodePresets = Schema.encodeSync(
-  Schema.fromJsonString(Schema.Array(presetSchema)),
+const jsonSchema = Schema.fromJsonString(Schema.Unknown);
+const presetsJsonSchema = presetSchema.pipe(
+  Schema.Array,
+  Schema.fromJsonString,
 );
 
 /** Tolerant parse: drop anything that isn't a well-formed preset. */
 function parse(json: string): Preset[] {
-  const raw = decodeJson(json);
+  const raw = Schema.decodeOption(jsonSchema)(json);
   if (Option.isNone(raw) || !Arr.isArray(raw.value)) {
     return [];
   }
   return Arr.flatMap(raw.value, (item) => {
-    const preset = decodePreset(item);
+    const preset = Schema.decodeUnknownOption(presetSchema)(item);
     return Option.isSome(preset) ? [preset.value] : [];
   });
 }
 
 function save(list: Preset[]) {
-  preferences.presetCommands.set(encodePresets(list));
+  preferences.presetCommands.set(
+    // oxlint-disable-next-line effecttsgo/schema-sync -- sync MMKV-setter boundary called from React handlers; encoding an already-typed list can't fail
+    Schema.encodeSync(presetsJsonSchema)(list),
+  );
 }
 
 /** Read presets imperatively (outside React). Exported for non-React readers
@@ -66,13 +66,9 @@ export function usePresets(): Preset[] {
   return useMemo(() => parse(raw), [raw]);
 }
 
-function genId(): string {
-  return `p_${Crypto.randomUUID()}`;
-}
-
 /** Add a new preset; returns its id. */
 export function addPreset(input: Omit<Preset, 'id'>): string {
-  const id = genId();
+  const id = `p_${Crypto.randomUUID()}`;
   save([...getPresets(), { ...input, id }]);
   return id;
 }

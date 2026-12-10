@@ -34,8 +34,6 @@ import {
 
 import { APP_THEME_IDS } from '../src/lib/app-themes';
 
-/** Theme ids — the single source of truth lives in `src/lib/app-themes.ts`. */
-const THEMES = APP_THEME_IDS;
 const PLATFORMS = ['ios', 'android'] as const;
 
 /** Width (px) of the README/website `small/` variants. Phone shots are tall, so we cap
@@ -87,7 +85,7 @@ function parseName(file: string): Parsed | null {
   const maybeTheme = parts.at(-1);
   if (
     maybeTheme !== undefined &&
-    (THEMES as readonly string[]).includes(maybeTheme)
+    (APP_THEME_IDS as readonly string[]).includes(maybeTheme)
   ) {
     theme = maybeTheme;
     parts.pop();
@@ -138,8 +136,9 @@ export const deriveScreenshots = (opts: {
 
     // `small/` (a subdir) and any non-`.png` entry parse to null and drop out, so a
     // plain name listing is enough — no need to stat each entry for file-ness.
+    const names = yield* fs.readDirectory(screenshotsDir);
     const captures = Arr.filter(
-      Arr.map(yield* fs.readDirectory(screenshotsDir), parseName),
+      Arr.map(names, parseName),
       (p): p is Parsed => p !== null,
     );
 
@@ -225,9 +224,5 @@ if (import.meta.main) {
       'mobile-screenshots',
     );
     yield* deriveScreenshots({ repoRoot, screenshotsDir, path });
-  }).pipe(
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- standalone CLI entry point
-    Effect.provide(BunServices.layer),
-    BunRuntime.runMain,
-  );
+  }).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
 }

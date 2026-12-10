@@ -42,6 +42,7 @@ import {
   Array as Arr,
   Config,
   Effect,
+  FileSystem,
   Option,
   Path,
   pipe,
@@ -79,18 +80,10 @@ const IOS_DRIVER_HOST_PORT = '22087';
  * The app's selectable themes come from the dependency-free `app-themes` module —
  * the single source of truth shared with the RN app (importing theme.tsx here would
  * drag in react-native/uniwind, which won't run under bun). Capture order follows
- * the array; filenames key off the id, and `themeLabel` is what the flow taps on
- * the native Appearance screen.
+ * the array; filenames key off the id, and the label is what the flow taps on the
+ * native Appearance screen.
  */
-const ALL_THEMES = APP_THEME_IDS;
 type ThemeId = AppThemeName;
-
-const themeLabel = (id: ThemeId) =>
-  pipe(
-    Arr.findFirst(APP_THEMES, (t) => t.id === id),
-    Option.map((t) => t.label),
-    Option.getOrElse(() => id),
-  );
 
 /** Resolved SSH connection the flow types into the connect form. */
 type Connection = {
@@ -203,16 +196,6 @@ const resolveDevice = (platform: Platform, override: Option.Option<string>) =>
       });
     }
     return serial;
-  });
-
-/** Resolve the maestro binary: PATH first (nix/brew), then the official installer
- *  location (~/.maestro/bin). The old hard-coded path broke nix-installed maestro. */
-const resolveMaestroBin = (path: Path.Path) =>
-  Effect.gen(function* () {
-    const onPath = Bun.which('maestro');
-    if (onPath !== null && onPath !== '') return onPath;
-    const home = yield* Config.String('HOME').pipe(Config.withDefault(''));
-    return path.join(home, '.maestro', 'bin', 'maestro');
   });
 
 // ---------------------------------------------------------------------------
@@ -362,20 +345,19 @@ const resolveConnection = (platform: Platform, opts: { docker: boolean }) =>
   Effect.gen(function* () {
     // SCREENSHOT_SSH_* are read through effect Config (default `fromEnv`
     // ConfigProvider → process.env); each has a default so absence never errors.
-    const overrideHost = Str.trim(
-      yield* Config.String('SCREENSHOT_SSH_HOST').pipe(Config.withDefault('')),
+    const overrideHost = yield* Config.String('SCREENSHOT_SSH_HOST').pipe(
+      Config.withDefault(''),
+      Config.map(Str.trim),
     );
     if (overrideHost) {
       yield* Effect.log(`connection: external override (${overrideHost})`);
-      const port = Str.trim(
-        yield* Config.String('SCREENSHOT_SSH_PORT').pipe(
-          Config.withDefault('22'),
-        ),
+      const port = yield* Config.String('SCREENSHOT_SSH_PORT').pipe(
+        Config.withDefault('22'),
+        Config.map(Str.trim),
       );
-      const user = Str.trim(
-        yield* Config.String('SCREENSHOT_SSH_USER').pipe(
-          Config.withDefault('demo'),
-        ),
+      const user = yield* Config.String('SCREENSHOT_SSH_USER').pipe(
+        Config.withDefault('demo'),
+        Config.map(Str.trim),
       );
       const pass = yield* Config.String('SCREENSHOT_SSH_PASSWORD').pipe(
         Config.withDefault(''),
@@ -421,43 +403,72 @@ const runFlow = (
   conn: Connection,
   opts: { mobileDir: string; screenshotsDir: string; maestroBin: string },
 ) =>
-  runInherit(
-    `maestro test screenshots.yml (${platform}, ${theme})`,
-    ChildProcess.make(
-      opts.maestroBin,
-      [
-        '--device',
-        device,
-        // Pin the iOS driver's host port (global flag, must precede `test`) so it's
-        // deterministic and matches the pre-flight check. Harmless on Android (that
-        // driver uses adb-forwarded instrumentation), so only set it for iOS.
-        ...(platform === 'ios'
-          ? ['--driver-host-port', IOS_DRIVER_HOST_PORT]
-          : []),
-        'test',
-        'test/e2e/screenshots.yml',
-        '--env',
-        `OUTPUT=${opts.screenshotsDir}`,
-        '--env',
-        `PLATFORM=${platform}`,
-        '--env',
-        `THEME=${theme}`,
-        '--env',
-        // The label the flow taps on the native Appearance screen (Graphite,
-        // Native…) — taken from the shared theme list, not re-derived here.
-        `THEME_LABEL=${themeLabel(theme)}`,
-        '--env',
-        `SSH_HOST=${conn.host}`,
-        '--env',
-        `SSH_PORT=${conn.port}`,
-        '--env',
-        `SSH_USER=${conn.user}`,
-        '--env',
-        `SSH_PASS=${conn.pass}`,
-      ],
-      { cwd: opts.mobileDir, extendEnv: true },
-    ),
-  );
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    // Maestro >= 2.13 rejects takeScreenshot paths outside its own run folder, so
+    // collect the shots from there instead of passing an absolute OUTPUT.
+    const outputDir = yield* fs.makeTempDirectoryScoped({
+      prefix: 'fressh-maestro-',
+    });
+    yield* runInherit(
+      `maestro test screenshots.yml (${platform}, ${theme})`,
+      ChildProcess.make(
+        opts.maestroBin,
+        [
+          '--device',
+          device,
+          // Pin the iOS driver's host port (global flag, must precede `test`) so it's
+          // deterministic and matches the pre-flight check. Harmless on Android (that
+          // driver uses adb-forwarded instrumentation), so only set it for iOS.
+          ...(platform === 'ios'
+            ? ['--driver-host-port', IOS_DRIVER_HOST_PORT]
+            : []),
+          'test',
+          `--test-output-dir=${outputDir}`,
+          'test/e2e/screenshots.yml',
+          '--env',
+          `PLATFORM=${platform}`,
+          '--env',
+          `THEME=${theme}`,
+          '--env',
+          // The label the flow taps on the native Appearance screen (Graphite,
+          // Native…) — taken from the shared theme list, not re-derived here.
+          `THEME_LABEL=${pipe(
+            Arr.findFirst(APP_THEMES, (t) => t.id === theme),
+            Option.map((t) => t.label),
+            Option.getOrElse(() => theme),
+          )}`,
+          '--env',
+          `SSH_HOST=${conn.host}`,
+          '--env',
+          `SSH_PORT=${conn.port}`,
+          '--env',
+          `SSH_USER=${conn.user}`,
+          '--env',
+          `SSH_PASS=${conn.pass}`,
+        ],
+        { cwd: opts.mobileDir, extendEnv: true },
+      ),
+    );
+    const files = yield* fs.readDirectory(outputDir, { recursive: true });
+    const shots = Arr.filter(
+      files,
+      (file) =>
+        path.basename(path.dirname(file)) === 'takeScreenshot' &&
+        path.extname(file) === '.png',
+    );
+    yield* fs.makeDirectory(opts.screenshotsDir, { recursive: true });
+    yield* Effect.forEach(
+      shots,
+      (file) =>
+        fs.copyFile(
+          path.join(outputDir, file),
+          path.join(opts.screenshotsDir, path.basename(file)),
+        ),
+      { concurrency: 'unbounded' },
+    );
+  }).pipe(Effect.scoped);
 
 const capturePlatform = (
   platform: Platform,
@@ -585,7 +596,11 @@ const main = (
       'mobile-screenshots',
     );
     const expoBin = path.resolve(repoRoot, 'node_modules', '.bin', 'expo');
-    const maestroBin = yield* resolveMaestroBin(path);
+    // PATH first (nix/brew), then the official installer location
+    // (~/.maestro/bin). The old hard-coded path broke nix-installed maestro.
+    const home = yield* Config.String('HOME').pipe(Config.withDefault(''));
+    const maestroBin =
+      Bun.which('maestro') ?? path.join(home, '.maestro', 'bin', 'maestro');
 
     const targets: Platform[] =
       platform === 'both' ? ['ios', 'android'] : [platform];
@@ -618,12 +633,12 @@ const main = (
   });
 
 const parseThemes = (raw: Option.Option<string>): readonly ThemeId[] => {
-  if (Option.isNone(raw)) return ALL_THEMES;
+  if (Option.isNone(raw)) return APP_THEME_IDS;
   const picked = Arr.filter(
     Arr.map(Str.split(raw.value, ','), Str.trim),
-    (s): s is ThemeId => (ALL_THEMES as readonly string[]).includes(s),
+    (s): s is ThemeId => (APP_THEME_IDS as readonly string[]).includes(s),
   );
-  return picked.length > 0 ? picked : ALL_THEMES;
+  return picked.length > 0 ? picked : APP_THEME_IDS;
 };
 
 const command = CliCommand.make(
@@ -661,7 +676,7 @@ const command = CliCommand.make(
     themes: Flag.String('themes').pipe(
       Flag.optional,
       Flag.withDescription(
-        `Comma-separated theme subset (default: ${Arr.join(ALL_THEMES, ',')})`,
+        `Comma-separated theme subset (default: ${Arr.join(APP_THEME_IDS, ',')})`,
       ),
     ),
     device: Flag.String('device').pipe(
@@ -691,7 +706,6 @@ const command = CliCommand.make(
 );
 
 CliCommand.run(command, { version: '0.0.1' }).pipe(
-  // oxlint-disable-next-line effecttsgo/strict-effect-provide -- script entry point
   Effect.provide(BunServices.layer),
   BunRuntime.runMain,
 );

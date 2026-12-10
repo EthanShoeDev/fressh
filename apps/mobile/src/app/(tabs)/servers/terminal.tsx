@@ -12,6 +12,7 @@ import {
 import * as Arr from 'effect/Array';
 import * as Effect from 'effect/Effect';
 import * as Fiber from 'effect/Fiber';
+import * as Num from 'effect/Number';
 import * as Option from 'effect/Option';
 import * as Rec from 'effect/Record';
 import * as Str from 'effect/String';
@@ -58,6 +59,7 @@ import { useCSSVariable } from 'uniwind';
 import { ContextBar } from '@/components/terminal/context-bar';
 import { PresetsToolbarPage } from '@/components/terminal/presets-toolbar-page';
 import { ThemedText } from '@/components/themed/themed-text';
+import { sshCall, uiAction } from '@/lib/call-errors';
 import { preferences, useTerminalRenderConfig } from '@/lib/preferences';
 import type { Preset } from '@/lib/presets';
 import { appRuntime } from '@/lib/runtime';
@@ -277,7 +279,7 @@ function ShellDetail() {
       );
 
       appRuntime.runFork(
-        Effect.tryPromise(() => shell.sendData(modifiedBytes.buffer)).pipe(
+        sshCall(() => shell.sendData(modifiedBytes.buffer)).pipe(
           Effect.catch((error) =>
             Effect.logWarning('sendData failed', error).pipe(
               Effect.andThen(Effect.sync(() => router.back())),
@@ -318,7 +320,7 @@ function ShellDetail() {
                     if (!shell) {
                       return;
                     }
-                    yield* Effect.tryPromise(() => shell.close()).pipe(
+                    yield* sshCall(() => shell.close()).pipe(
                       Effect.catch((error) =>
                         Effect.logWarning('Failed to close shell', error),
                       ),
@@ -467,9 +469,15 @@ function TerminalSurface({
   }, [shellId]);
 
   const fracX = (x: number) =>
-    Math.min(1, Math.max(0, x / Math.max(1, sizeRef.current.width)));
+    Num.clamp(x / Math.max(1, sizeRef.current.width), {
+      minimum: 0,
+      maximum: 1,
+    });
   const fracY = (y: number) =>
-    Math.min(1, Math.max(0, y / Math.max(1, sizeRef.current.height)));
+    Num.clamp(y / Math.max(1, sizeRef.current.height), {
+      minimum: 0,
+      maximum: 1,
+    });
 
   // Quick drag → scroll. changeY>0 (finger down) reveals older content. Sent as
   // a fraction of view height; native multiplies by the grid's row count.
@@ -478,7 +486,7 @@ function TerminalSurface({
     onActivate: () => setPendingCopy(null),
     onUpdate: (e) => {
       appRuntime.runFork(
-        Effect.tryPromise(() =>
+        sshCall(() =>
           scroll(shellId, e.changeY / Math.max(1, sizeRef.current.height)),
         ).pipe(
           // Scroll is best-effort (a dropped frame is non-fatal), but still log.
@@ -532,7 +540,7 @@ function TerminalSurface({
     selectionClear(shellId);
     if (text !== undefined && text !== '') {
       appRuntime.runFork(
-        Effect.tryPromise(() => Clipboard.setStringAsync(text)).pipe(
+        uiAction(() => Clipboard.setStringAsync(text)).pipe(
           Effect.catch((error) => Effect.logWarning('copy failed', error)),
           annotateModule,
         ),
@@ -922,7 +930,7 @@ function mapByteToCtrl(byte: number): number | null {
     return 0;
   } // Ctrl+Space
   const uppercase = byte & 0b1101_1111; // Fold to uppercase / control range
-  if (uppercase >= 64 && uppercase <= 95) {
+  if (Num.between(uppercase, { minimum: 64, maximum: 95 })) {
     return uppercase & 0x1f;
   }
   if (byte === 63) {

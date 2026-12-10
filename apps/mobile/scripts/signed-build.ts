@@ -20,6 +20,7 @@
  */
 import { BunRuntime, BunServices } from '@effect/platform-bun';
 import {
+  Config,
   Effect,
   FileSystem,
   Option,
@@ -85,8 +86,8 @@ const runInherit = (label: string, command: ChildProcess.Command) =>
 const getSecrets = Effect.gen(function* () {
   const read = (name: string) =>
     Effect.gen(function* () {
-      const value = process.env[name];
-      if (value === undefined || value === '') {
+      const value = yield* Config.String(name).pipe(Config.withDefault(''));
+      if (value === '') {
         return yield* SignedBuildError.make({
           message: `Missing ${name}. Run via \`secretspec run --profile production -- ...\` so signing secrets are injected (see apps/mobile/secretspec.toml).`,
         });
@@ -98,8 +99,9 @@ const getSecrets = Effect.gen(function* () {
   const keystoreAlias = yield* read('FRESSH_ANDROID_KEY_ALIAS');
   const keystorePassword = yield* read('FRESSH_ANDROID_KEYSTORE_PASSWORD');
   // Key password defaults to the store password (single-password keystores).
-  const keyPassword =
-    process.env.FRESSH_ANDROID_KEY_PASSWORD ?? keystorePassword;
+  const keyPassword = yield* Config.String('FRESSH_ANDROID_KEY_PASSWORD').pipe(
+    Config.withDefault(keystorePassword),
+  );
 
   return { keystoreBase64, keystoreAlias, keystorePassword, keyPassword };
 });
@@ -251,7 +253,6 @@ const command = CliCommand.make(
 );
 
 CliCommand.run(command, { version: '0.0.1' }).pipe(
-  // oxlint-disable-next-line effecttsgo/strict-effect-provide -- script entry point
   Effect.provide(BunServices.layer),
   BunRuntime.runMain,
 );

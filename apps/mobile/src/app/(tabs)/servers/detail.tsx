@@ -16,6 +16,7 @@ import { ScreenHeader } from '@/components/themed/screen-header';
 import { ThemedScreen } from '@/components/themed/themed-screen';
 import { ThemedText } from '@/components/themed/themed-text';
 import { useSurfaceStyle } from '@/components/themed/use-surface-style';
+import { sshCall, uiAction } from '@/lib/call-errors';
 import { preferences } from '@/lib/preferences';
 import { useSshConnMutation } from '@/lib/query-fns';
 import { appRuntime } from '@/lib/runtime';
@@ -89,7 +90,7 @@ function ServerDetailContent({ id }: { id: string }) {
     (next: boolean) => {
       setSiOverride(next);
       appRuntime.runFork(
-        Effect.tryPromise(() =>
+        uiAction(() =>
           setShellIntegrationMeta({ shellIntegration: next }),
         ).pipe(
           Effect.catch((error) =>
@@ -120,14 +121,14 @@ function ServerDetailContent({ id }: { id: string }) {
           // it gets the EFFECTIVE value (global kill-switch ∧ this host's choice).
           const effective =
             preferences.shellIntegrationEnabled.get() && shellIntegration;
-          const shell = yield* Effect.tryPromise(() =>
+          const shell = yield* sshCall(() =>
             live.startShell({ shellIntegration: effective }),
           );
           openTerminal(live.connectionId, shell.channelId);
         } else {
           // Reconnect goes through the mutation, which ANDs the global setting in
           // itself — pass the per-host CHOICE.
-          const success = yield* Effect.tryPromise(() =>
+          const success = yield* uiAction(() =>
             sshConnMutation.mutateAsync(details, { shellIntegration }),
           );
           openTerminal(success.connectionId, success.channelId);

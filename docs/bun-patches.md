@@ -9,52 +9,40 @@ To create one: `bun patch <pkg>` → edit `node_modules/<pkg>` → `bun patch --
 Bun writes `patches/<pkg>@<version>.patch` and registers it. Patches are keyed to the exact
 version — bumping the dep means re-applying (and re-validating) the patch.
 
-## `metro@0.87.1` / `metro-runtime@0.87.1` — react-native-worklets Bundle Mode support
+## `metro@0.88.1` / `metro-runtime@0.88.1` — react-native-worklets Bundle Mode support
 
 - **Added:** 2026-06-12 (as `0.84.4`), with the themed-background WebGPU migration
   (react-native-effects' off-thread render loop requires worklets **Bundle Mode**). Moved to
-  `0.87.1` with the Expo SDK 58 upgrade (2026-11-01).
+  `0.87.1` with the Expo SDK 58 upgrade (2026-11-01) and to `0.88.1` with Expo 58.1 (2026-12-10).
 - **Why:** Bundle Mode extracts each worklet into a separate on-disk module
   (`react-native-worklets/.worklets/<id>.js`) *during* the babel transform — after Metro's file
   crawl — so Metro throws `Failed to get the SHA-1 for: ….worklets/<id>.js` on every bundle. The
   `metro` patch short-circuits SHA-1 computation for `.worklets` paths; the `metro-runtime` patch
   propagates Fast Refresh updates into the worklet runtime. These are **verbatim upstream patches
-  from Software Mansion**, shipped for exactly this purpose — we did not author them. (At 0.87.1
-  upstream dropped the old `require.js` `getModules` hunk; worklets 0.13 no longer calls it.)
-- **Version pin:** `@expo/metro` pins the metro family to exactly `0.87.1`, while RN's own
-  packages ask for `^0.87.1`, which left a mixed 0.87.1/0.87.2 tree. The root `overrides` pin
-  every `metro*` package to `0.87.1`, so one metro exists and these patches apply to the copy
-  Expo runs. Move the overrides and these patches together on the next Expo SDK bump.
+  from Software Mansion**, shipped for exactly this purpose — we did not author them. (From
+  0.87.1 upstream dropped the old `require.js` `getModules` hunk; worklets 0.13 no longer calls it.)
+  Upstream's newest patches are for 0.88.0; they apply to 0.88.1 unchanged.
+- **Version pin:** `@expo/metro` 58.1 pins the metro family to exactly `0.88.1`, while RN 0.88's own
+  packages ask for `^0.87.1`, which would install a second metro. The root `overrides` pin
+  every `metro*` package to `0.88.1`, so one metro exists and these patches apply to the copy
+  Expo runs. Move the overrides and these patches together whenever `@expo/metro` moves.
 - **Upstream:** documented at
   [Bundle Mode setup](https://docs.swmansion.com/react-native-worklets/docs/bundleMode/setup/);
   patch files from
   [software-mansion/react-native-reanimated → packages/react-native-worklets/bundleMode/patches](https://github.com/software-mansion/react-native-reanimated/tree/main/packages/react-native-worklets/bundleMode/patches)
-  (`patch-package/metro/metro+0.87.1.patch`, `…/metro-runtime/metro-runtime+0.87.1.patch`; on
-  `main` only — the `worklets-0.13.x` tags stop at 0.84.4).
-
-## `react-native-webgpu@0.19.2` — Android NDK pin
-
-- **Added:** 2026-06-12 (as part of the `0.5.15` patch), after the themed-background WebGPU
-  migration (docs/projects/themes-refactor.md) — webgpu was added/tested iOS-only and broke
-  `turbo android`. Rebased onto `0.19.2` with the Expo SDK 58 upgrade (2026-11-01).
-- **Why:** the module compiles native code via `externalNativeBuild { cmake }` but its
-  `android/build.gradle` never sets `ndkVersion`. With no pin, AGP falls back to its baked-in
-  default NDK (`27.0.12077973` at AGP 8; 28.x at RN 0.88's AGP 9), which our nix
-  `android-sdk-env` does not install — the flake
-  pins exactly one NDK (`27.1.12297006`, `flake.nix`). Every other native module honors the
-  project NDK via `rootProject.ext.ndkVersion` (app, react-native-terminal, expo-modules-core),
-  so only webgpu failed with `NDK not configured. Preferred NDK version is '27.0.12077973'`. The
-  patch adds `ndkVersion rootProject.ext.ndkVersion` (guarded by `ext.has`) to webgpu's `android`
-  block so it uses the same nix-provided NDK as the rest of the build.
-- **Upstream:** fixed by
-  [wcandillon/react-native-webgpu#601](https://github.com/wcandillon/react-native-webgpu/pull/601)
-  ("use the app's ndkVersion and ndkPath", merged 2026-10-31), which is after `v0.19.2`. Drop this
-  patch once a release containing it ships.
+  (`patch-package/metro/metro+0.88.0+001+bundle-mode.patch`,
+  `…/metro-runtime/metro-runtime+0.88.0.patch`; on `main` only — the `worklets-0.13.x` tags stop at 0.84.4).
 
 ## Removed patches
 
-Kept for history; each was dropped with the Expo SDK 58 / RN 0.88 upgrade (2026-11-01).
+Kept for history; each was dropped with the Expo SDK 58 / RN 0.88 upgrade (2026-11-01) unless
+noted.
 
+- **`react-native-webgpu@0.19.2`** (dropped 2026-12-10 with `0.27.1`) — the module never set
+  `ndkVersion`, so AGP fell back to its built-in default NDK, which the flake does not install.
+  Fixed upstream by
+  [wcandillon/react-native-webgpu#601](https://github.com/wcandillon/react-native-webgpu/pull/601):
+  its `build.gradle` now uses the app's `ndkVersion` and `ndkPath`.
 - **`nitrogen@0.35.9`** — Nitro view props never reached the native renderer (RN's
   `ConcreteShadowNode::getConcreteSharedProps()` returns a dangling reference, and nitrogen's
   generated `adopt()` was its sole caller). Fixed upstream in nitro 0.37.0

@@ -19,9 +19,8 @@ const DEFAULT_EDGES: readonly Edge[] = ['top'];
  * through; per-screen surfaces would be torn down (and re-init black) on every
  * tab switch. Everywhere else (native tabs, modals) the canvas renders per
  * screen, because opaque native-tab scenes occlude anything hosted behind the
- * navigator. The teardown crash per-screen rendering risks (surface destroyed
- * mid-render-loop) is handled by the react-native-webgpu patch (see
- * docs/bun-patches.md), which guards the null texture instead of crashing.
+ * navigator. When a per-screen surface is destroyed mid-render-loop,
+ * react-native-webgpu falls back to an offscreen texture.
  */
 export function ThemedScreen({
   children,
@@ -35,8 +34,8 @@ export function ThemedScreen({
   // Non-hoisted screens (native tabs, modals) always paint their own canvas, and
   // it STAYS mounted while the screen is blurred. We deliberately do not gate it
   // on focus: any GPU-surface teardown when a native tab hides is the renderer's
-  // problem and is handled inside react-native-webgpu (the Dawn `bun patch` — see
-  // docs/bun-patches.md), NOT by manually unmounting from app code. An earlier
+  // problem and is handled inside react-native-webgpu (it falls back to an
+  // offscreen texture), NOT by manually unmounting from app code. An earlier
   // `useIsFocused()` gate that dropped the canvas on blur was the *cause* of the
   // native-bar "black flicker" — it tore the gradient down mid-switch so the flat
   // per-screen `background` flashed through. See

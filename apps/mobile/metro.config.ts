@@ -81,8 +81,8 @@ const config: MetroConfig = {
   fileMapCacheDirectory: fileMapCacheDir,
 };
 
-// `withUniwindConfig` must be the OUTERMOST wrapper.
-export default withUniwindConfig(config, {
+// `withUniwindConfig` must be the OUTERMOST config wrapper.
+const uniwindConfig = withUniwindConfig(config, {
   cssEntryFile: './src/global.css',
   dtsFile: './src/uniwind-types.d.ts',
   // `native` + `native-light` back the system-following "Native" theme (the app
@@ -96,3 +96,27 @@ export default withUniwindConfig(config, {
     'native-light',
   ],
 });
+
+// Bundle Mode routes every `react-native` import through a shim that re-requires
+// `react-native`, and uniwind redirects that import to its own components, which
+// import the shim again: a cycle that leaves every component undefined and
+// crashes the app on launch. Let the shim reach the real react-native.
+// https://github.com/software-mansion/react-native-reanimated/issues/10750
+// Worklets 0.14 removes the shim; drop this once the Expo SDK ships it.
+const workletsShimRE =
+  /[\\/]react-native-worklets[\\/]bundleMode[\\/]shims[\\/]/;
+const uniwindResolveRequest = uniwindConfig.resolver?.resolveRequest;
+
+export default {
+  ...uniwindConfig,
+  resolver: {
+    ...uniwindConfig.resolver,
+    resolveRequest: (context, moduleName, platform) => {
+      const resolveRequest =
+        (workletsShimRE.test(context.originModulePath)
+          ? base.resolver?.resolveRequest
+          : uniwindResolveRequest) ?? context.resolveRequest;
+      return resolveRequest(context, moduleName, platform);
+    },
+  },
+} satisfies MetroConfig;

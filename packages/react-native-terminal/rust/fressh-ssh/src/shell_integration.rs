@@ -32,7 +32,7 @@
 // the dir path. Tracked in the project doc's delivery section.
 
 use base64::Engine;
-use rand::Rng;
+use rand::RngExt;
 
 const BASH: &str = include_str!("shell_integration/scripts/bash.sh");
 const ZSH_RC: &str = include_str!("shell_integration/scripts/zsh-rc.zsh");
@@ -48,9 +48,9 @@ fn b64(s: &str) -> String {
 /// A fresh per-session nonce (hex). VS Code's scripts embed it in `633;E`/env
 /// entries; a future scanner check can use it to reject spoofed sequences.
 pub fn generate_nonce() -> String {
-	let mut rng = rand::thread_rng();
+	let mut rng = rand::rng();
 	(0..16)
-		.map(|_| format!("{:x}", rng.gen_range(0..16u8)))
+		.map(|_| format!("{:x}", rng.random_range(0..16u8)))
 		.collect()
 }
 

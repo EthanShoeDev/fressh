@@ -18,6 +18,7 @@ import * as Schema from 'effect/Schema';
 import * as Str from 'effect/String';
 
 import { atomRegistry } from './atom-registry';
+import { SshCallError, sshCall } from './call-errors';
 import { hostKeyPromptQueueAtom } from './host-keys';
 import { preferences } from './preferences';
 import { appRuntime } from './runtime';
@@ -283,14 +284,14 @@ export const runCommandOneOffAtom = atomRuntime.fn(
       }
       input.onPhase?.('running');
       const target = conn;
-      return yield* Effect.tryPromise(() =>
+      return yield* sshCall(() =>
         runCommand(target.connectionId, input.command),
       );
     },
-    // One user-facing failure shape; unwrap tryPromise's UnknownError so the
+    // One user-facing failure shape; unwrap SshCallError so the
     // sheet shows the actual SSH/keychain cause.
     Effect.mapError((error) => {
-      const cause = Cause.isUnknownError(error) ? error.cause : error;
+      const cause = Schema.is(SshCallError)(error) ? error.cause : error;
       return RunCommandError.make({ message: describeSshError(cause), cause });
     }),
     annotateModule,
@@ -322,10 +323,10 @@ const connectAtom = atomRuntime.fn(
     const shellIntegration =
       preferences.shellIntegrationEnabled.get() && perHostShellIntegration;
     // Every step's failure is classified into the one user-facing error shape
-    // at its boundary. tryPromise wraps the thrown value in UnknownError —
+    // at its boundary. `sshCall` wraps the thrown value in SshCallError —
     // classify the original, not the wrapper.
     const toConnectError = (error: unknown) => {
-      const cause = Cause.isUnknownError(error) ? error.cause : error;
+      const cause = Schema.is(SshCallError)(error) ? error.cause : error;
       return SshConnectError.make({
         cause,
         friendly: classifyConnectError(cause),

@@ -15,10 +15,10 @@ import { useMemo } from 'react';
 
 import { atomRegistry } from './atom-registry';
 import {
-  encodeKnownHosts,
   evaluateHostKey,
   type HostKeyVerdict,
   type KnownHostEntry,
+  knownHostsJsonSchema,
   parseKnownHosts,
   removeHost,
   upsertEntry,
@@ -56,7 +56,10 @@ export class KnownHosts extends Context.Service<
   static readonly layer = Layer.sync(KnownHosts, () => {
     const read = () => parseKnownHosts(preferences.knownHosts.get());
     const write = (entries: KnownHostEntry[]) =>
-      preferences.knownHosts.set(encodeKnownHosts(entries));
+      preferences.knownHosts.set(
+        // oxlint-disable-next-line effecttsgo/schema-sync -- sync MMKV-setter boundary; encoding an already-typed pin list can't fail
+        Schema.encodeSync(knownHostsJsonSchema)(entries),
+      );
     return KnownHosts.of({
       entries: Effect.sync(read),
       evaluate: (info) => Effect.sync(() => evaluateHostKey(read(), info)),
@@ -129,12 +132,6 @@ const hasPending = (queue: PendingHostKey[]) => queue.length > 0;
  */
 export function useHostKeyPromptPending(): boolean {
   return useAtomValue(hostKeyPromptQueueAtom, hasPending);
-}
-
-function dequeue(connectionId: string) {
-  atomRegistry.update(hostKeyPromptQueueAtom, (queue) =>
-    Arr.filter(queue, (p) => p.connectionId !== connectionId),
-  );
 }
 
 class RespondToHostKeyError extends Schema.TaggedError<
@@ -217,4 +214,8 @@ export const resolveHostKeyPrompt = Effect.fnUntraced(
 /** Drop a queued prompt without answering — the connection closed underneath
  *  it. Run from ssh-store's ConnectionClosed case. */
 export const dismissHostKeyPrompt = (connectionId: string) =>
-  Effect.sync(() => dequeue(connectionId));
+  Effect.sync(() =>
+    atomRegistry.update(hostKeyPromptQueueAtom, (queue) =>
+      Arr.filter(queue, (p) => p.connectionId !== connectionId),
+    ),
+  );

@@ -10,7 +10,7 @@ import { createContext } from 'react';
  * renderer has no such teardown, but hoisting is harmless there.)
  *
  * Screens outside the JS tab navigator (native tabs, modals) get the default
- * `false` and keep their own per-screen canvas — there the teardown crash is
- * handled by the react-native-webgpu patch (see docs/bun-patches.md).
+ * `false` and keep their own per-screen canvas — there
+ * react-native-webgpu renders offscreen once the surface is gone.
  */
 export const CanvasHoistedContext = createContext(false);

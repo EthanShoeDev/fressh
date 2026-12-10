@@ -9,6 +9,9 @@ import {
   upsertEntry,
 } from '../src/lib/known-hosts.ts';
 
+// oxlint-disable-next-line effecttsgo/global-json -- plain JSON, so the parser is checked against what is on disk and not against its own schema's encoder
+const toJson = (value: unknown) => JSON.stringify(value);
+
 const entry = (over: Partial<KnownHostEntry> = {}): KnownHostEntry => ({
   host: 'example.com',
   port: 22,
@@ -22,7 +25,7 @@ const entry = (over: Partial<KnownHostEntry> = {}): KnownHostEntry => ({
 describe('parseKnownHosts', () => {
   test('parses a well-formed list', () => {
     const list = [entry(), entry({ algorithm: 'rsa-sha2-512' })];
-    expect(parseKnownHosts(JSON.stringify(list))).toEqual(list);
+    expect(parseKnownHosts(toJson(list))).toEqual(list);
   });
 
   test('returns [] on garbage JSON', () => {
@@ -35,7 +38,7 @@ describe('parseKnownHosts', () => {
 
   test('drops malformed entries, keeps the rest', () => {
     const good = entry();
-    const json = JSON.stringify([
+    const json = toJson([
       good,
       null,
       42,
@@ -47,7 +50,7 @@ describe('parseKnownHosts', () => {
 
   test('defaults a missing trustedAtMs to 0', () => {
     const { trustedAtMs: _omit, ...partial } = entry();
-    expect(parseKnownHosts(JSON.stringify([partial]))).toEqual([
+    expect(parseKnownHosts(toJson([partial]))).toEqual([
       { ...partial, trustedAtMs: 0 },
     ]);
   });

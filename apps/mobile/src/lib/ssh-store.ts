@@ -21,6 +21,7 @@ import * as Rec from 'effect/Record';
 import * as Str from 'effect/String';
 
 import { atomRegistry } from './atom-registry';
+import { sshCall } from './call-errors';
 import { dismissHostKeyPrompt, handleHostKeyPending } from './host-keys';
 import { preferences } from './preferences';
 import { appRuntime } from './runtime';
@@ -161,7 +162,7 @@ export const connectSsh = Effect.fnUntraced(function* (args: ConnectArgs) {
     username: args.username,
     security,
   };
-  const connectionId = yield* Effect.tryPromise(() => fresshConnect(details));
+  const connectionId = yield* sshCall(() => fresshConnect(details));
   const connection = makeConnection(connectionId, {
     host: args.host,
     port: args.port,

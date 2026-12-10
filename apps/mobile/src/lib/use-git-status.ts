@@ -6,6 +6,7 @@ import * as Stream from 'effect/Stream';
 import React from 'react';
 
 import { atomRegistry } from './atom-registry';
+import { sshCall } from './call-errors';
 import { gitStatusCommand, parsePorcelainV2 } from './git-status';
 import { appRuntime } from './runtime';
 import { sshShellsAtom } from './ssh-store';
@@ -70,7 +71,7 @@ const probeTriggers = (shellId: string) =>
 
 const probeGitStatus = (shellId: string, trigger: ProbeTrigger) =>
   Effect.gen(function* () {
-    const res = yield* Effect.tryPromise(() =>
+    const res = yield* sshCall(() =>
       runCommand(trigger.connectionId, gitStatusCommand(trigger.cwd)),
     );
     // Exit code IS the repo detection: non-zero ⇒ not a repo / no git.

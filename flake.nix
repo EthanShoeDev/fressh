@@ -49,15 +49,15 @@
           })
           .secretspec;
       })
-      # nixpkgs still ships bun 1.3.x, so repoint the prebuilt release archives
-      # at 1.4.4 to match `packageManager`, `devEngines` and CI
+      # nixpkgs ships bun 1.4.4, so repoint the prebuilt release archives at
+      # 1.4.5 to match `packageManager`, `devEngines` and CI
       # (.github/actions/setup). bun ships binaries only, so this is a src swap
       # and nothing is compiled; nixpkgs' sourceRoot / autoPatchelf wiring still
       # applies. Keep the three in lockstep, and drop this overlay once nixpkgs
-      # ships bun >= 1.4.4.
+      # ships bun >= 1.4.5.
       (_final: prev: {
         bun = prev.bun.overrideAttrs (finalAttrs: old: {
-          version = "1.4.4";
+          version = "1.4.5";
           # `src` is derived from passthru.sources (overridden below), so the version
           # bump without a direct `src` override is intentional — flag it, else
           # overrideAttrs warns on every eval (and aborts under abort-on-warn).
@@ -68,19 +68,19 @@
               sources = {
                 "aarch64-darwin" = prev.fetchurl {
                   url = "https://github.com/oven-sh/bun/releases/download/bun-v${finalAttrs.version}/bun-darwin-aarch64.zip";
-                  hash = "sha256-wkDX8My5DCY6hJ/NsJt+5iYw2SE0jtaq/ahrnVd7xRA=";
+                  hash = "sha256-tda8LhPK8U5XyJZh6J79Bz/xYWW0G/5DiCYWQQYJzRA=";
                 };
                 "aarch64-linux" = prev.fetchurl {
                   url = "https://github.com/oven-sh/bun/releases/download/bun-v${finalAttrs.version}/bun-linux-aarch64.zip";
-                  hash = "sha256-uqa7NvUdblhWHgK76oJQOKnfRU9nPW13bou/hvjHhQ4=";
+                  hash = "sha256-GGVqO/DqVkH1eWrkITt1JVV5pwoP3tLzN5M3hVaM34Q=";
                 };
                 "x86_64-darwin" = prev.fetchurl {
                   url = "https://github.com/oven-sh/bun/releases/download/bun-v${finalAttrs.version}/bun-darwin-x64.zip";
-                  hash = "sha256-UKNJH3Orwv6BZzFxqFdi07wswWgMzsrdmD3pmt93l34=";
+                  hash = "sha256-pJcud4zOS2oZTX0onzJqphV21x2At6U+naLzc5Vm5f0=";
                 };
                 "x86_64-linux" = prev.fetchurl {
                   url = "https://github.com/oven-sh/bun/releases/download/bun-v${finalAttrs.version}/bun-linux-x64.zip";
-                  hash = "sha256-v4zL+ysLgBWeD5ptFcVTF63YB3U028YTCj7bUvzLOVw=";
+                  hash = "sha256-lFWbO1KJlaSUUvnyQEzsdPLv19BuCgAKjNIUsCw2Zus=";
                 };
               };
             };

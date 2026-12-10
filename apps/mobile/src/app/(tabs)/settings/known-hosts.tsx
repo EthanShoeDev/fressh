@@ -90,11 +90,6 @@ export default function KnownHostsSettings() {
   );
 }
 
-/** "Mar 4, 2026" — date-fns' built-in en-US tokens, so no reliance on Hermes Intl. */
-function formatTrusted(ms: number) {
-  return format(ms, 'MMM d, yyyy');
-}
-
 function KnownHostCard({ entry }: { entry: KnownHostEntry }) {
   return (
     <View className='bg-surface rounded-[10px] border border-border px-3 py-3'>
@@ -106,7 +101,8 @@ function KnownHostCard({ entry }: { entry: KnownHostEntry }) {
       </ThemedText>
       {entry.trustedAtMs > 0 ? (
         <ThemedText className='text-text-secondary mt-1 text-xs'>
-          Trusted {formatTrusted(entry.trustedAtMs)}
+          {/* "Mar 4, 2026" — date-fns' built-in en-US tokens, so no reliance on Hermes Intl. */}
+          Trusted {format(entry.trustedAtMs, 'MMM d, yyyy')}
         </ThemedText>
       ) : null}
     </View>

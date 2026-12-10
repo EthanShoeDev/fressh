@@ -54,6 +54,8 @@ export default defineConfig(
           'effecttsgo/prefer-effect-string': 'off',
           // Native Object.keys/entries are all there is without effect/Record.
           'effecttsgo/prefer-effect-record': 'off',
+          // JSON.stringify is all there is without effect/Schema.
+          'effecttsgo/global-json': 'off',
           // `typeof` is the only narrowing available without effect/Schema.
           'anti-slop/no-runtime-typeof': 'off',
         },

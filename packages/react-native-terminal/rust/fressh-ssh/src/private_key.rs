@@ -3,12 +3,11 @@
 //! normalization) is unchanged so RN-validated keys still match runtime parsing.
 
 use base64::Engine as _;
-use rand::rngs::OsRng;
 use russh::keys::ssh_key::{
 	self,
 	private::{Ed25519Keypair, KeypairData},
 };
-use russh_keys::{Algorithm, EcdsaCurve};
+use russh::keys::{Algorithm, EcdsaCurve, PrivateKey};
 
 use crate::utils::SshError;
 
@@ -28,21 +27,19 @@ pub fn validate_private_key(private_key_content: &str) -> Result<String, SshErro
 
 /// Generate a new key pair, returned as an OpenSSH private-key string.
 pub fn generate_key_pair(key_type: KeyType) -> Result<String, SshError> {
-	let mut rng = OsRng;
+	let mut rng = rand::rng();
 	let key = match key_type {
-		KeyType::Rsa => russh_keys::PrivateKey::random(&mut rng, Algorithm::Rsa { hash: None })?,
-		KeyType::Ecdsa => russh_keys::PrivateKey::random(
+		KeyType::Rsa => PrivateKey::random(&mut rng, Algorithm::Rsa { hash: None })?,
+		KeyType::Ecdsa => PrivateKey::random(
 			&mut rng,
 			Algorithm::Ecdsa {
 				curve: EcdsaCurve::NistP256,
 			},
 		)?,
-		KeyType::Ed25519 => russh_keys::PrivateKey::random(&mut rng, Algorithm::Ed25519)?,
+		KeyType::Ed25519 => PrivateKey::random(&mut rng, Algorithm::Ed25519)?,
 		KeyType::Ed448 => return Err(SshError::UnsupportedKeyType),
 	};
-	Ok(key
-		.to_openssh(russh_keys::ssh_key::LineEnding::LF)?
-		.to_string())
+	Ok(key.to_openssh(ssh_key::LineEnding::LF)?.to_string())
 }
 
 // Best-effort fix for OpenSSH ed25519 keys that store only a 32-byte seed in
@@ -50,22 +47,10 @@ pub fn generate_key_pair(key_type: KeyType) -> Result<String, SshError> {
 // If the input matches an unencrypted OpenSSH ed25519 key with a 32-byte
 // private field, this returns a normalized PEM string with the correct 64-byte
 // private field (seed || public). Otherwise it parses the input as-is.
-pub fn normalize_openssh_ed25519_seed_key(
-	input: &str,
-) -> Result<(String, russh::keys::PrivateKey), SshError> {
-	// `russh::keys` carries its own forked `ssh_key`, whose `Error` type differs
-	// from the standalone `russh_keys::ssh_key::Error` we have a `From` for — map
-	// it explicitly here instead of relying on `?`'s `From` conversion.
-	fn key_err(e: impl std::fmt::Display) -> SshError {
-		SshError::RusshKeys(e.to_string())
-	}
-
+pub fn normalize_openssh_ed25519_seed_key(input: &str) -> Result<(String, PrivateKey), SshError> {
 	// If it already parses, return canonical string and parsed key.
-	if let Ok(parsed) = russh::keys::PrivateKey::from_openssh(input) {
-		let canonical = parsed
-			.to_openssh(ssh_key::LineEnding::LF)
-			.map_err(key_err)?
-			.to_string();
+	if let Ok(parsed) = PrivateKey::from_openssh(input) {
+		let canonical = parsed.to_openssh(ssh_key::LineEnding::LF)?.to_string();
 		return Ok((canonical, parsed));
 	}
 
@@ -167,7 +152,7 @@ pub fn normalize_openssh_ed25519_seed_key(
 		};
 		let comment = String::from_utf8(comment_bytes.to_vec()).unwrap_or_default();
 		let key_data = KeypairData::from(ed_kp);
-		let private = match ssh_key::PrivateKey::new(key_data, comment) {
+		let private = match PrivateKey::new(key_data, comment) {
 			Ok(p) => p,
 			Err(_) => return None,
 		};
@@ -178,11 +163,8 @@ pub fn normalize_openssh_ed25519_seed_key(
 	}
 
 	let candidate = try_fix_seed_only_ed25519(input).unwrap_or_else(|| input.to_string());
-	let parsed = russh::keys::PrivateKey::from_openssh(&candidate).map_err(key_err)?;
-	let canonical = parsed
-		.to_openssh(ssh_key::LineEnding::LF)
-		.map_err(key_err)?
-		.to_string();
+	let parsed = PrivateKey::from_openssh(&candidate)?;
+	let canonical = parsed.to_openssh(ssh_key::LineEnding::LF)?.to_string();
 	Ok((canonical, parsed))
 }
 

@@ -15,6 +15,7 @@ import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/themed/button';
 import { ThemedText } from '@/components/themed/themed-text';
 import { useSurfaceStyle } from '@/components/themed/use-surface-style';
+import { uiAction } from '@/lib/call-errors';
 import { appRuntime } from '@/lib/runtime';
 import { secretsManager, type KeyMetadata } from '@/lib/secrets-manager';
 import { useThemeSkin } from '@/lib/theme-skin';
@@ -540,7 +541,7 @@ function ImportKeyCard({ onImported }: { onImported?: () => void }) {
     // the key list, so there's nothing to refetch here.
     appRuntime.runFork(
       Effect.gen(function* () {
-        const keyId = yield* Effect.tryPromise(() =>
+        const keyId = yield* uiAction(() =>
           importKey({
             value: trimmed,
             label: label || 'Imported Key',
@@ -559,7 +560,7 @@ function ImportKeyCard({ onImported }: { onImported?: () => void }) {
   const pickFile = React.useCallback(() => {
     appRuntime.runFork(
       Effect.gen(function* () {
-        const res = yield* Effect.tryPromise(() =>
+        const res = yield* uiAction(() =>
           DocumentPicker.getDocumentAsync({
             multiple: false,
             copyToCacheDirectory: true,
@@ -577,7 +578,7 @@ function ImportKeyCard({ onImported }: { onImported?: () => void }) {
           return;
         }
         setFileName(asset.name ?? null);
-        const data = yield* Effect.tryPromise(() => file.text());
+        const data = yield* uiAction(() => file.text());
         setContent(data);
         if (asset.name && (!label || label === 'Imported Key')) {
           setLabel(Str.replace(/\.[^.]+$/, '')(asset.name));

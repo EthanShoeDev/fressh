@@ -321,16 +321,14 @@ export default function ConnectScreen() {
 
 // Form validators report Standard Schema issues (`{ message }`), but a field
 // error can be any value a validator returned.
-const decodeFieldError = Schema.decodeUnknownOption(
-  Schema.Union([
-    Schema.Struct({ message: Schema.String }),
-    Schema.String,
-    Schema.Finite,
-  ]),
-);
+const fieldErrorSchema = Schema.Union([
+  Schema.Struct({ message: Schema.String }),
+  Schema.String,
+  Schema.Finite,
+]);
 
 function firstError(errors: readonly unknown[] | undefined) {
-  return decodeFieldError(errors?.[0]).pipe(
+  return Schema.decodeUnknownOption(fieldErrorSchema)(errors?.[0]).pipe(
     Option.map((first) =>
       Match.value(first).pipe(
         Match.when(Match.string, (message) => message),

@@ -143,7 +143,6 @@ const command = CliCommand.make(
 );
 
 CliCommand.run(command, { version: '0.0.1' }).pipe(
-  // oxlint-disable-next-line effecttsgo/strict-effect-provide -- script entry point
   Effect.provide(BunServices.layer),
   BunRuntime.runMain,
 );

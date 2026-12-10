@@ -277,7 +277,7 @@ export function resolveFont(
   opts?: { mono?: boolean | undefined; weight?: TextStyle['fontWeight'] },
 ): string | undefined {
   const raw = opts?.weight;
-  const w = Predicate.isNumber(raw) ? raw : Number.parseInt(String(raw), 10);
+  const w = Predicate.isNumber(raw) ? raw : Number.parseInt(raw ?? '', 10);
   const weight = Number.isFinite(w) ? w : 400;
   if (opts?.mono === true) {
     return weight >= 600 ? (skin.monoBold ?? skin.monoFamily) : skin.monoFamily;

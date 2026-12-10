@@ -25,7 +25,9 @@ export default defineKnipConfig({
     },
     'apps/mobile': {
       // app.config.ts points at the shared icons and splash images by path.
-      ignoreDependencies: ['@fressh/assets'],
+      // babel-preset-expo is expo's own dependency, versioned with the SDK;
+      // babel.config.cjs names it the way Expo's docs do.
+      ignoreDependencies: ['@fressh/assets', 'babel-preset-expo'],
     },
     'packages/react-native-terminal': {
       // nitrogen reads the specs and generates the native bindings from them.

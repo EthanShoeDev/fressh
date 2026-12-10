@@ -1,5 +1,6 @@
 import * as Arr from 'effect/Array';
 import * as Match from 'effect/Match';
+import * as Num from 'effect/Number';
 import { useMemo } from 'react';
 import {
   createMMKV,
@@ -124,7 +125,10 @@ function resolveBoundedNumber(
   if (raw === undefined || !Number.isFinite(raw)) {
     return bounds.default;
   }
-  return Math.min(bounds.max, Math.max(bounds.min, Math.round(raw)));
+  return Num.clamp(Math.round(raw), {
+    minimum: bounds.min,
+    maximum: bounds.max,
+  });
 }
 
 type PrefKind = 'string' | 'number' | 'boolean';

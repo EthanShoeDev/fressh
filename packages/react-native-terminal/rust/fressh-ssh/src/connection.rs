@@ -2,13 +2,14 @@
 //! crate, with the uniffi callback traits replaced by plain-Rust seams:
 //!   - host-key verification -> [`HostKeyVerifier`] (async, returns bool)
 //!   - connection progress    -> a plain `Fn` callback
+//!
 //! `fressh-core` implements the verifier via host-key park/resume. (§7)
 
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
 use russh::client::{self, Config, Handle as ClientHandle};
-use russh::keys::{PrivateKeyWithHashAlg, PublicKeyBase64};
+use russh::keys::{PrivateKeyWithHashAlg, PublicKeyBase64, PublicKeyOrCertificate};
 use russh::Disconnect;
 
 use crate::private_key::normalize_openssh_ed25519_seed_key;
@@ -112,16 +113,26 @@ impl client::Handler for Handler {
 
 	fn check_server_key(
 		&mut self,
-		server_public_key: &russh::keys::PublicKey,
+		server_public_key: &PublicKeyOrCertificate,
 	) -> impl std::future::Future<Output = Result<bool, Self::Error>> + Send {
 		let verifier = self.verifier.clone();
-		let info = server_public_key_to_info(
-			&self.host,
-			self.port,
-			self.remote_ip.clone(),
-			server_public_key,
-		);
-		async move { Ok(verifier.verify(info).await) }
+		// The verifier trusts plain keys by fingerprint, so a certificate (which we
+		// never negotiate: `Preferred::host_key_certificates` is empty) is rejected.
+		let info = match server_public_key {
+			PublicKeyOrCertificate::PublicKey { key, .. } => Some(server_public_key_to_info(
+				&self.host,
+				self.port,
+				self.remote_ip.clone(),
+				key,
+			)),
+			PublicKeyOrCertificate::Certificate(_) => None,
+		};
+		async move {
+			match info {
+				Some(info) => Ok(verifier.verify(info).await),
+				None => Ok(false),
+			}
+		}
 	}
 }
 

@@ -27,6 +27,19 @@ class KeychainError extends Schema.TaggedError<
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
+const keychainCall = <A>(
+  operation: 'list' | 'read' | 'write' | 'delete',
+  call: () => Promise<A>,
+) =>
+  Effect.tryPromise({
+    try: call,
+    catch: (cause) =>
+      KeychainError.make({
+        message: `Keychain ${operation} failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+        cause,
+      }),
+  });
+
 /**
  * A thin store over the device keychain (iOS Keychain / Android Keystore-backed
  * via react-native-keychain). The keychain encrypts every value at rest with a
@@ -79,13 +92,13 @@ function makeKeychainStore<Metadata, Value>(params: {
 
   /** Metadata for every entry. Does not read any secret value. */
   const listEntries = Effect.fnUntraced(function* () {
-    const services = yield* Effect.tryPromise(() =>
+    const services = yield* keychainCall('list', () =>
       Keychain.getAllGenericPasswordServices(),
     );
     const entries = yield* Effect.forEach(
       Arr.filter(services, Str.startsWith(metaPrefix)),
       Effect.fnUntraced(function* (service) {
-        const creds = yield* Effect.tryPromise(() =>
+        const creds = yield* keychainCall('read', () =>
           Keychain.getGenericPassword({ service }),
         );
         return creds === false ? null : yield* parseMetadata(creds);
@@ -98,10 +111,10 @@ function makeKeychainStore<Metadata, Value>(params: {
   const getEntry = Effect.fnUntraced(function* (id: string) {
     const [metaCreds, valueCreds] = yield* Effect.all(
       [
-        Effect.tryPromise(() =>
+        keychainCall('read', () =>
           Keychain.getGenericPassword({ service: metaService(id) }),
         ),
-        Effect.tryPromise(() =>
+        keychainCall('read', () =>
           Keychain.getGenericPassword({ service: valueService(id) }),
         ),
       ],
@@ -142,13 +155,13 @@ function makeKeychainStore<Metadata, Value>(params: {
     // metadata service, so even a half-finished write never surfaces an entry
     // whose value is missing.
     const encodedValue = yield* encodeValue(input.value);
-    yield* Effect.tryPromise(() =>
+    yield* keychainCall('write', () =>
       Keychain.setGenericPassword(input.id, encodedValue, {
         service: valueService(input.id),
       }),
     );
     const encodedMetadata = yield* encodeMetadata(input.metadata);
-    yield* Effect.tryPromise(() =>
+    yield* keychainCall('write', () =>
       Keychain.setGenericPassword(input.id, encodedMetadata, {
         service: metaService(input.id),
       }),
@@ -159,10 +172,10 @@ function makeKeychainStore<Metadata, Value>(params: {
   const deleteEntry = Effect.fnUntraced(function* (id: string) {
     // Remove the metadata (the index) first so a half-finished delete can't
     // leave a listed-but-valueless entry.
-    yield* Effect.tryPromise(() =>
+    yield* keychainCall('delete', () =>
       Keychain.resetGenericPassword({ service: metaService(id) }),
     );
-    yield* Effect.tryPromise(() =>
+    yield* keychainCall('delete', () =>
       Keychain.resetGenericPassword({ service: valueService(id) }),
     );
     yield* Effect.logInfo(`Deleted entry ${id}`);
@@ -391,12 +404,11 @@ const updateConnectionMetadata = Effect.fnUntraced(function* (
  * defined here — reactivity is scoped to a single runtime's Reactivity service.
  */
 export const atomRuntime = Atom.runtime(appLayer);
-const runtime = atomRuntime;
 
 const KEYS = ['keys'] as const;
 const CONNECTIONS = ['connections'] as const;
 
-const listKeysAtom = runtime
+const listKeysAtom = atomRuntime
   .atom(
     Effect.gen(function* () {
       const results = yield* keyStore.listEntries();
@@ -432,10 +444,10 @@ const listKeysAtom = runtime
   .pipe(Atom.withReactivity(KEYS));
 
 const getKeyAtom = Atom.family((keyId: string) =>
-  runtime.atom(keyStore.getEntry(keyId)).pipe(Atom.withReactivity(KEYS)),
+  atomRuntime.atom(keyStore.getEntry(keyId)).pipe(Atom.withReactivity(KEYS)),
 );
 
-const generateKeyAtom = runtime.fn(
+const generateKeyAtom = atomRuntime.fn(
   Effect.fnUntraced(function* () {
     const pair = generateKeyPair(KeyType.Ed25519);
     yield* upsertPrivateKey({
@@ -446,7 +458,7 @@ const generateKeyAtom = runtime.fn(
   { reactivityKeys: KEYS },
 );
 
-const importKeyAtom = runtime.fn(
+const importKeyAtom = atomRuntime.fn(
   Effect.fnUntraced(function* (input: {
     value: string;
     label: string;
@@ -472,7 +484,7 @@ const importKeyAtom = runtime.fn(
 );
 
 const renameKeyAtom = Atom.family((entryId: string) =>
-  runtime.fn(
+  atomRuntime.fn(
     Effect.fnUntraced(function* (newLabel: string) {
       const entry = yield* keyStore.getEntry(entryId);
       yield* upsertPrivateKey({
@@ -490,7 +502,7 @@ const renameKeyAtom = Atom.family((entryId: string) =>
 );
 
 const deleteKeyAtom = Atom.family((entryId: string) =>
-  runtime.fn(
+  atomRuntime.fn(
     Effect.fnUntraced(function* () {
       yield* keyStore.deleteEntry(entryId);
     }),
@@ -499,7 +511,7 @@ const deleteKeyAtom = Atom.family((entryId: string) =>
 );
 
 const setDefaultKeyAtom = Atom.family((entryId: string) =>
-  runtime.fn(
+  atomRuntime.fn(
     Effect.fnUntraced(function* () {
       yield* enforceSingleDefault(entryId);
     }),
@@ -507,18 +519,18 @@ const setDefaultKeyAtom = Atom.family((entryId: string) =>
   ),
 );
 
-const listConnectionsAtom = runtime
+const listConnectionsAtom = atomRuntime
   .atom(connectionStore.listEntries())
   .pipe(Atom.withReactivity(CONNECTIONS));
 
 const getConnectionAtom = Atom.family((id: string) =>
-  runtime
+  atomRuntime
     .atom(connectionStore.getEntry(id))
     .pipe(Atom.withReactivity(CONNECTIONS)),
 );
 
 const deleteConnectionAtom = Atom.family((id: string) =>
-  runtime.fn(
+  atomRuntime.fn(
     Effect.fnUntraced(function* () {
       yield* connectionStore.deleteEntry(id);
     }),
@@ -526,7 +538,7 @@ const deleteConnectionAtom = Atom.family((id: string) =>
   ),
 );
 
-const upsertConnectionAtom = runtime.fn(
+const upsertConnectionAtom = atomRuntime.fn(
   Effect.fnUntraced(function* (params: {
     details: InputConnectionDetails;
     priority: number;
@@ -538,7 +550,7 @@ const upsertConnectionAtom = runtime.fn(
 );
 
 const updateConnectionMetadataAtom = Atom.family((id: string) =>
-  runtime.fn(
+  atomRuntime.fn(
     Effect.fnUntraced(function* (
       patch: Partial<
         Pick<ConnectionMetadata, 'label' | 'shellIntegration' | 'priority'>

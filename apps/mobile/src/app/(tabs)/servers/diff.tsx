@@ -10,6 +10,7 @@ import React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed/themed-text';
+import { sshCall } from '@/lib/call-errors';
 import {
   classifyDiffLine,
   type DiffLineKind,
@@ -29,6 +30,13 @@ type State =
   | { kind: 'error'; message: string }
   | { kind: 'empty' }
   | { kind: 'ok'; lines: string[]; truncated: boolean };
+
+const diffRequestKey = (
+  connectionId: string | undefined,
+  cwd: string | undefined,
+  file: string,
+  untracked: boolean,
+) => Arr.join([connectionId ?? '', cwd ?? '', file, String(untracked)], '\0');
 
 /**
  * The diff route: a full screen showing `git diff` for one changed file, run
@@ -70,7 +78,7 @@ export default function GitDiffScreen() {
     cwd === '';
   // Results are tagged with the request they answer, so a dep change reads as
   // `loading` during render instead of resetting state inside the effect.
-  const requestKey = JSON.stringify([connectionId, cwd, file, untracked]);
+  const requestKey = diffRequestKey(connectionId, cwd, file, untracked);
   const [result, setResult] = React.useState<{
     key: string;
     state: State;
@@ -90,17 +98,18 @@ export default function GitDiffScreen() {
     ) {
       return;
     }
-    const key = JSON.stringify([connectionId, cwd, file, untracked]);
-    const setState = (next: State) => setResult({ key, state: next });
+    const setState = (next: State) =>
+      setResult({
+        key: diffRequestKey(connectionId, cwd, file, untracked),
+        state: next,
+      });
     const command = gitDiffCommand(cwd, file, { untracked });
     // Fire-and-forget fiber: it handles its own errors (Effect.catch below),
     // and unmount/dep-change cancellation is interruption — an interrupted
     // fiber never reaches the setState calls.
     const fiber = appRuntime.runFork(
       Effect.gen(function* () {
-        const res = yield* Effect.tryPromise(() =>
-          runCommand(connectionId, command),
-        );
+        const res = yield* sshCall(() => runCommand(connectionId, command));
         yield* Effect.sync(() => {
           // `--no-index` (untracked) exits 1 when a diff exists — that's success
           // here, so only treat a non-zero exit as an error for tracked files.
@@ -129,7 +138,7 @@ export default function GitDiffScreen() {
           Effect.gen(function* () {
             yield* Effect.logWarning('git diff failed', file, error);
             yield* Effect.sync(() =>
-              // Show the underlying failure, not the UnknownError wrapper.
+              // Show the underlying failure, not the SshCallError wrapper.
               setState({ kind: 'error', message: String(error.cause) }),
             );
           }),

@@ -6,7 +6,7 @@
 #   - spins up a throwaway docker sshd (real bash shell) and forwards its host/creds,
 #   - invokes this flow ONCE PER THEME, passing THEME + the connection params via --env.
 #
-# OUTPUT (absolute dir), PLATFORM (ios|android) and THEME (phosphor|graphite|aurora|
+# PLATFORM (ios|android) and THEME (phosphor|graphite|aurora|
 # monolith|native) are interpolated into the takeScreenshot paths -> Maestro writes
 # `<screen>-<theme>-<platform>.png`. SSH_HOST/PORT/USER/PASS point the connect form at
 # a real host so the terminal + smart-terminal (OSC 633) screens are representative.
@@ -26,13 +26,13 @@
 #     never assert/tap a list row — we let the list paint and screenshot the pixels.
 #   - On iOS the connect form opens a keyboard the app can't dismiss cleanly and which
 #     covers the tab bar, so the keyboard-opening connect/terminal steps come LAST.
-# Variables (OUTPUT, PLATFORM, THEME, THEME_LABEL, SSH_HOST/PORT/USER/PASS) come from
+# Variables (PLATFORM, THEME, THEME_LABEL, SSH_HOST/PORT/USER/PASS) come from
 # `--env`, which scripts/screenshots.ts always supplies. There is deliberately NO
 # flow-level `env:` block: Maestro 2.0.3 lets a flow `env:` default OVERRIDE `--env`
 # (the reverse of what you'd expect), so defaults here would silently win and the
 # script's values would be ignored. A standalone `maestro test` run must therefore pass
 # them explicitly, e.g.:
-#   --env OUTPUT=/tmp --env PLATFORM=android --env THEME=graphite --env THEME_LABEL=Graphite \
+#   --test-output-dir=/tmp/shots --env PLATFORM=android --env THEME=graphite --env THEME_LABEL=Graphite \
 #   --env SSH_HOST=10.0.2.2 --env SSH_PORT=2222 --env SSH_USER=demo --env SSH_PASS=secret
 appId: dev.fressh.app
 ---
@@ -68,7 +68,7 @@ appId: dev.fressh.app
     visible: '__never_visible__'
     optional: true
     timeout: 4000
-- takeScreenshot: ${OUTPUT}/servers-${THEME}-${PLATFORM}
+- takeScreenshot: servers-${THEME}-${PLATFORM}
 
 # --- Commands tab (seeded presets) ---------------------------------------------
 - tapOn: 'Commands'
@@ -76,7 +76,7 @@ appId: dev.fressh.app
     visible: '__never_visible__'
     optional: true
     timeout: 2000
-- takeScreenshot: ${OUTPUT}/commands-${THEME}-${PLATFORM}
+- takeScreenshot: commands-${THEME}-${PLATFORM}
 
 # --- Keys tab (generate one so it isn't an empty state) ------------------------
 - tapOn: 'Keys'
@@ -85,7 +85,7 @@ appId: dev.fressh.app
 - extendedWaitUntil:
     visible: 'Your keys'
     timeout: 20000
-- takeScreenshot: ${OUTPUT}/keys-${THEME}-${PLATFORM}
+- takeScreenshot: keys-${THEME}-${PLATFORM}
 
 # --- Settings tab --------------------------------------------------------------
 - tapOn: 'Settings'
@@ -93,7 +93,7 @@ appId: dev.fressh.app
     visible: '__never_visible__'
     optional: true
     timeout: 1200
-- takeScreenshot: ${OUTPUT}/settings-${THEME}-${PLATFORM}
+- takeScreenshot: settings-${THEME}-${PLATFORM}
 
 # --- Connect form (filled, not yet submitted) — LAST: opens a keyboard ----------
 - tapOn: 'Servers'
@@ -129,7 +129,7 @@ appId: dev.fressh.app
     commands:
       - hideKeyboard
 - tapOn: 'New server'
-- takeScreenshot: ${OUTPUT}/connect-${THEME}-${PLATFORM}
+- takeScreenshot: connect-${THEME}-${PLATFORM}
 
 # --- Connect: submit, trust the new host, land on the live terminal -------------
 - tapOn:
@@ -190,7 +190,7 @@ appId: dev.fressh.app
     visible: '__never_visible__'
     optional: true
     timeout: 1000
-- takeScreenshot: ${OUTPUT}/terminal-${THEME}-${PLATFORM}
+- takeScreenshot: terminal-${THEME}-${PLATFORM}
 
 # --- Smart terminal shot: open the context-bar details sheet --------------------
 # Tap the always-visible context bar (accessibilityLabel 'Smart terminal details') to open
@@ -205,4 +205,4 @@ appId: dev.fressh.app
     visible: 'Working directory'
     optional: true
     timeout: 4000
-- takeScreenshot: ${OUTPUT}/smart-terminal-${THEME}-${PLATFORM}
+- takeScreenshot: smart-terminal-${THEME}-${PLATFORM}

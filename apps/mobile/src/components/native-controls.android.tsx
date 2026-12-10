@@ -105,7 +105,7 @@ export function NativeSection({ title, footer, children }: NativeSectionProps) {
             : undefined;
           const modifiers = [
             fillMaxWidth(),
-            clip(Shapes.RoundedCorner(cornerRadii(position))),
+            clip(Shapes.RoundedCorner(CORNER_RADII[position])),
             ...(onPress ? [clickable(onPress)] : []),
           ];
           return (
@@ -155,10 +155,6 @@ const CORNER_RADII = {
     bottomEnd: SMALL,
   },
 } as const;
-
-function cornerRadii(position: keyof typeof CORNER_RADII) {
-  return CORNER_RADII[position];
-}
 
 function getFieldItemPosition(index: number, total: number) {
   if (total <= 1) {
